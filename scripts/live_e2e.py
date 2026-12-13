@@ -67,12 +67,22 @@ GEN = 10**18
 REPORTERS = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"]
 ACCOUNTS = ["asker"] + REPORTERS + ["stranger"]
 REQUIRED_FEATURES = ["semantic_gate", "semantic_clustering", "injection_screen", "ruling_oracle",
-                     "question_index", "question_bundle", "record"]
+                     "deterministic_ruling", "question_index", "question_bundle", "record"]
 MIN_RPC_GAP_SECONDS = 1.5  # Studionet allows 60 requests per minute per IP; stay well below it
 FEE_BUFFER = GEN  # v0.6 transaction fees are paid from native GEN; every test account keeps 1 GEN
 MAX_NET_FEE = 10**16  # a settled call may cost at most 0.01 GEN net of the unused-fee refund
 BALANCE_SETTLE_SECONDS = 8  # poll interval while a balance settles after a withdrawal
 MAX_ATTEMPTS = 4  # transient RPC failures (rate limit, bad gateway, timeout) are retried
+MAX_WAIT_PAUSE_SECONDS = 30  # longest pause between two attempts to resume waiting for a receipt
+
+
+def _short(error: Exception | str, limit: int = 300) -> str:
+    """An error as one short line: a gateway's HTML error page is cut off, not dumped."""
+    text = " ".join(str(error).split())
+    for marker in ("Response content:", "<!DOCTYPE", "<html"):
+        if marker in text:
+            text = text.split(marker, 1)[0].rstrip(" :") + " [html error page omitted]"
+    return text if len(text) <= limit else text[:limit] + "..."
 
 
 def utc_now() -> str:
@@ -274,8 +284,34 @@ class GenLayerChain(Chain):
 
     # ---- contract calls
     def _wait(self, tx_hash: str):
+        """Wait until the transaction is finalized, riding out gateway hiccups.
+
+        A transaction that was submitted is never sent again here. genlayer-py polls the node
+        itself and gives up at the first bad answer, and the Studionet gateway now and then
+        answers a single poll with an HTML "502 Bad gateway" page while the transaction goes on
+        to finalize normally (a live run lost a reveal and a withdrawal receipt that way, though
+        both transactions had succeeded). A transient failure therefore only makes this resume
+        polling the same hash, until ``wait_seconds`` have passed in total. Anything that is not
+        transient, and the deadline itself, is raised to the caller.
+        """
+        deadline = time.monotonic() + self.wait_seconds
+        failures = 0
+        while True:
+            try:
+                return self._wait_once(tx_hash, max(deadline - time.monotonic(), 0))
+            except Exception as error:  # noqa: BLE001
+                if not self._transient(error) or time.monotonic() >= deadline:
+                    raise
+                failures += 1
+                pause = min(5 * failures, MAX_WAIT_PAUSE_SECONDS)
+                log(f"gateway hiccup while waiting for {tx_hash[:12]}... "
+                    f"({_short(error)}); polling the same transaction again in {pause}s "
+                    f"(it is not sent again)")
+                time.sleep(pause)
+
+    def _wait_once(self, tx_hash: str, seconds: float):
         interval_ms = 4000
-        retries = max(10, int(self.wait_seconds * 1000 / interval_ms))
+        retries = max(10, int(seconds * 1000 / interval_ms))
         try:
             return self.client.wait_for_transaction_receipt(
                 transaction_hash=tx_hash, wait_until="finalized", interval=interval_ms,
@@ -384,9 +420,14 @@ class GenLayerChain(Chain):
             if reason:
                 record.note += f"; reason={reason}"
         except Exception as error:  # noqa: BLE001
-            record.note = f"{type(error).__name__}: {error}"
+            record.note = f"{type(error).__name__}: {_short(error)}"
             if expect == "success":
-                record.result = record.result or "SUBMISSION_ERROR"
+                # Once a hash exists the transaction was sent: only its receipt is missing, and
+                # the explorer link in the report shows what it really did.
+                record.result = record.result or (
+                    "RECEIPT_ERROR" if record.tx_hash else "SUBMISSION_ERROR")
+                if record.tx_hash:
+                    record.note = "submitted, receipt could not be read: " + record.note
         record.seconds = round(time.monotonic() - started, 1)
         return record
 

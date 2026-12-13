@@ -138,7 +138,7 @@ Live app: <https://chorus-b3m.pages.dev/>. See [frontend/README.md](frontend/REA
 
 ## How it was tested
 
-- **286 offline tests in the release gate.**
+- **294 offline tests in the release gate.**
 - **Direct Mode on the real runner** (`genlayer-test==0.30.0`, GenVM runner `v0.6.0-rc16`): unit, scenario, equivalence (`run_validator`), prompt-safety and client-parity tests. Leader and validator closures are pickled exactly as on the network, and a test proves that guard would catch a bad closure.
 - **A deterministic fake model** reads the real prompts the contract builds, so prompt construction, fencing and parsing are exercised end to end.
 - **Ruling regression suite** (`tests/direct/test_ruling.py`): a referee whose grouping is right but whose written claim contradicts the winners can never change the published ruling; a leader result carrying claim or ruling text is rejected by validators even when its winners and flags are right; the representative answer is checked in isolation and over random questions against an independent implementation of the rule.
@@ -146,6 +146,7 @@ Live app: <https://chorus-b3m.pages.dev/>. See [frontend/README.md](frontend/REA
 - **Chaos testing**: randomized lifecycles with garbage calls interleaved at every step and a ghost ledger kept outside the contract (12 seeds in the gate; seeds 0-29 were run clean before release, and `CHORUS_CHAOS_SEEDS=60` soaks deeper). The test first measured how much of the state space it reaches, which led to steering it: it now reaches resolved, no-majority, quorum-failure and cancelled questions.
 - **Mutation testing** (`scripts/mutation_check.py`, runs on a temporary copy): 25 deliberately injected bugs (majority off by one, remainder to the wrong winner, skipped commitment check, lost refund, ignored cooldown, a ruling taken from a losing group, hidden characters kept in a ruling, and more); all 25 were caught.
 - **Live-runner rehearsal**: the whole live scenario, report writer included, runs offline against the real contract through a simulated chain.
+- **Live-runner resilience** (`tests/direct/test_live_chain_resilience.py`): a gateway 502 while waiting for a receipt resumes polling the same transaction, never resends it, and an unreadable receipt is reported as `RECEIPT_ERROR`, not `SUBMISSION_ERROR`.
 
 ## Known limits
 
