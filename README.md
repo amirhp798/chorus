@@ -6,7 +6,7 @@ Ask a question in plain language, lock a reward, and let strangers answer in the
 
 The hard part of an oracle like this has always been *deciding which free-text answers mean the same thing*. "Canberra", "The capital of Australia is Canberra." and the same sentence in Persian are one claim; "Canberra, not Sydney" is Canberra too. No deterministic code can do that. GenLayer validators can, so Chorus is built around them: the AI reads meaning, deterministic code moves money.
 
-> **Status.** Deployed on GenLayer Studionet at [`0x4478280Eb1f9477c714d17C380b79511D10Ca88b`](https://explorer-studio.genlayer.com/address/0x4478280Eb1f9477c714d17C380b79511D10Ca88b) and verified end to end with real validators and a real LLM: the live run passed **140 of 140 checks** ([report](reports/live-e2e-20261202T122706Z.md)). The contract, tests and the runner were also verified offline against the real GenVM v0.4 runner (`v0.6.0-rc16`) with a deterministic stand-in for the validators' model. Real model output is probabilistic, so a failed *semantic* live check on a re-run is a finding to inspect, not automatically a bug; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). **Live app:** <https://chorus-b3m.pages.dev/> · frontend source in [`frontend/`](frontend/).
+> **Status.** Deployed on GenLayer Studionet at [`0x01E6bb6991503F67Ee25bBE48917f77E35AFC99f`](https://explorer-studio.genlayer.com/address/0x01E6bb6991503F67Ee25bBE48917f77E35AFC99f) and verified end to end with real validators and a real LLM: the live run passed **140 of 140 checks** ([report](reports/live-e2e-20261214T082854Z.md)). The contract, tests and the runner were also verified offline against the real GenVM v0.4 runner (`v0.6.0-rc16`) with a deterministic stand-in for the validators' model. Real model output is probabilistic, so a failed *semantic* live check on a re-run is a finding to inspect, not automatically a bug; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). **Live app:** <https://chorus-b3m.pages.dev/> · frontend source in [`frontend/`](frontend/).
 >
 > **v1.1.0 (this repository).** The ruling is now derived by contract code from the validated winners instead of being a sentence the referee model wrote (see [docs/DESIGN.md](docs/DESIGN.md#why-the-ruling-cannot-contradict-the-winners)). The address, live report and live app above are of v1.0.0 until v1.1.0 is redeployed and its live run is recorded (`python scripts/live_e2e.py --deploy`, then point `VITE_CHORUS_ADDRESS` or `frontend/src/config.js` at the new address).
 
@@ -126,7 +126,7 @@ Studionet runs Studio v0.123 (Consensus v0.6) and GenVM v0.4: every deploy and w
 
 ## Frontend
 
-`frontend/` is a complete multi-page web app for this contract on Studionet (`0x4478280Eb1f9477c714d17C380b79511D10Ca88b`):
+`frontend/` is a complete multi-page web app for this contract on Studionet (`0x01E6bb6991503F67Ee25bBE48917f77E35AFC99f`):
 explore and open questions, seal / reveal / adjudicate / withdraw from the browser, a local salt vault, an oracle lookup,
 full documentation and a video demo. Wallets are discovered with EIP-6963 with working connect, disconnect and network switch.
 
